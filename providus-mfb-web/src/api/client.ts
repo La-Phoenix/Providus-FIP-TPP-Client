@@ -130,8 +130,13 @@ export const api = {
   getProfileBalances: (profileId: string) =>
     fetchJson<ProfileBalance[]>(`${API_BASE}/cards/options/profiles/${encodeURIComponent(profileId)}/balances`),
 
-  getCardRequests: () =>
-    fetchJson<CardRequestSummary[]>(`${API_BASE}/cards/requests`),
+  getCardRequests: (params?: { search?: string; page?: number; pageSize?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.search) q.append('search', params.search);
+    if (params?.page) q.append('page', params.page.toString());
+    if (params?.pageSize) q.append('pageSize', params.pageSize.toString());
+    return fetchJson<PagedResult<CardRequestSummary>>(`${API_BASE}/cards/requests?${q.toString()}`);
+  },
 
   requestCard: (payload: CardRequestPayload) =>
     fetchJson<CardRequestResponse>(`${API_BASE}/cards/request`, {

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
+import { ProfileBalancePanel } from '../components/common/ProfileBalancePanel';
 import { Wallet, ArrowUpRight, ArrowDownLeft, AlertCircle, CheckCircle2, CreditCard } from 'lucide-react';
 
 export const FundingPage: React.FC = () => {
@@ -14,12 +15,25 @@ export const FundingPage: React.FC = () => {
   const [amountNaira, setAmountNaira] = useState<string>('');
   const [txRef, setTxRef] = useState<string>('');
 
+  const [fundingProfileId, setFundingProfileId] = useState<string>('');
+
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
   const { data: cards } = useQuery({
     queryKey: ['cards'],
     queryFn: () => api.getCards(),
   });
+
+  const { data: profiles } = useQuery({
+    queryKey: ['profiles'],
+    queryFn: api.getProfiles,
+  });
+
+  useEffect(() => {
+    if (profiles && profiles.length === 1 && !fundingProfileId) {
+      setFundingProfileId(profiles[0].id);
+    }
+  }, [profiles]);
 
   useEffect(() => {
     if (preselectedCardId) {
@@ -91,6 +105,24 @@ export const FundingPage: React.FC = () => {
         <p className="text-xs text-muted-foreground mt-1">
           Direct Providus `fund/load` and `fund/unload` integrations with zero-optimistic balance safeguards
         </p>
+      </div>
+
+      {/* Profile balance: the Providus API does not link a card to a profile, so the profile is chosen here */}
+      <div className="neo-card p-6 space-y-3">
+        <label className="font-semibold text-muted-foreground uppercase tracking-wider text-xs block">
+          Funding Profile
+        </label>
+        <select
+          value={fundingProfileId}
+          onChange={(e) => setFundingProfileId(e.target.value)}
+          className="w-full p-2.5 rounded-xl bg-muted border border-border text-xs text-foreground font-mono focus:outline-none focus:border-primary"
+        >
+          <option value="">-- Select Profile to view its balance --</option>
+          {profiles?.map((p) => (
+            <option key={p.id} value={p.id}>{p.name} ({p.id})</option>
+          ))}
+        </select>
+        {fundingProfileId && <ProfileBalancePanel profileId={fundingProfileId} />}
       </div>
 
       {/* Workspace Card */}

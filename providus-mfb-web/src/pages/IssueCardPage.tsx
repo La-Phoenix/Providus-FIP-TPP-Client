@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { PlusCircle, CheckCircle2, AlertCircle, Settings, CreditCard, ArrowRight, ArrowLeft, Layers, UserCheck, Package } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CardRequestResponse } from '../types';
+import { ProfileBalancePanel } from '../components/common/ProfileBalancePanel';
 
 export const IssueCardPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -37,20 +38,6 @@ export const IssueCardPage: React.FC = () => {
     queryKey: ['cardProfiles'],
     queryFn: api.getCardProfiles,
   });
-
-  const { data: profileBalances, isFetching: isLoadingBalances, error: balancesError } = useQuery({
-    queryKey: ['profileBalances', selectedProfileId],
-    queryFn: () => api.getProfileBalances(selectedProfileId),
-    enabled: Boolean(selectedProfileId),
-  });
-
-  const { data: recentRequests } = useQuery({
-    queryKey: ['cardRequests'],
-    queryFn: api.getCardRequests,
-  });
-
-  const formatNaira = (kobo: number) =>
-    new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(kobo / 100);
 
   useEffect(() => {
     if (requestType === 'personalized' && personalizedQty > 0) {
@@ -294,29 +281,7 @@ export const IssueCardPage: React.FC = () => {
               </select>
             </div>
 
-            {selectedProfileId && (
-              <div className="p-3 rounded-xl bg-muted/40 border border-border space-y-1.5">
-                <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  Profile Balance
-                </div>
-                {isLoadingBalances ? (
-                  <div className="text-[11px] text-muted-foreground">Loading balance from Providus FIP...</div>
-                ) : balancesError ? (
-                  <div className="text-[11px] text-rose-500">Unable to load profile balance: {(balancesError as Error).message}</div>
-                ) : profileBalances && profileBalances.length > 0 ? (
-                  profileBalances.map((b) => (
-                    <div key={`${b.accountNumber}-${b.currency}`} className="flex justify-between font-mono text-xs">
-                      <span className="text-muted-foreground">{b.accountNumber || 'Account'} ({b.currency})</span>
-                      <span className="font-bold text-emerald-400">
-                        {b.currency === 'NGN' ? formatNaira(b.amountInKobo) : `${b.amountInNaira.toFixed(2)} ${b.currency}`}
-                      </span>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-[11px] text-muted-foreground">No balance accounts configured on this profile.</div>
-                )}
-              </div>
-            )}
+            {selectedProfileId && <ProfileBalancePanel profileId={selectedProfileId} />}
 
             <div>
               <label className="font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
@@ -536,42 +501,11 @@ export const IssueCardPage: React.FC = () => {
           </div>
         </div>
       )}
-      {/* Recent card requests */}
-      {recentRequests && recentRequests.length > 0 && (
-        <div className="neo-card p-6 space-y-3">
-          <h3 className="text-sm font-bold text-foreground">Recent Card Requests</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="text-muted-foreground font-semibold uppercase tracking-wider">
-                <tr>
-                  <th className="py-2 pr-4">Request No</th>
-                  <th className="py-2 pr-4">Type</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2 pr-4">Cards</th>
-                  <th className="py-2 pr-4">Created</th>
-                  <th className="py-2"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentRequests.slice(0, 10).map((r) => (
-                  <tr key={r.cardRequestId} className="border-t border-border/50">
-                    <td className="py-2 pr-4 font-mono font-bold text-primary">{r.requestNo}</td>
-                    <td className="py-2 pr-4">{r.instantQty ? `Instant x${r.instantQty}` : 'Personalized'}</td>
-                    <td className="py-2 pr-4">{r.status}</td>
-                    <td className="py-2 pr-4 font-mono">{r.linkedCardCount}</td>
-                    <td className="py-2 pr-4 text-muted-foreground">{new Date(r.createdAt).toLocaleString()}</td>
-                    <td className="py-2 text-right">
-                      <Link to={`/cards?requestNo=${encodeURIComponent(r.requestNo)}`} className="text-primary font-semibold hover:underline">
-                        View cards
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      <div className="text-center text-xs">
+        <Link to="/cards/requests" className="text-primary font-semibold hover:underline">
+          View all card requests and their request numbers
+        </Link>
+      </div>
     </div>
   );
 };

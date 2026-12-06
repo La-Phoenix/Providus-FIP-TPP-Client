@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { Users, CreditCard, ShieldCheck, Wallet, ArrowUpRight, ArrowDownLeft, PlusCircle, RefreshCw, Sparkles } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { Link } from 'react-router-dom';
+import { ProfileBalancePanel } from '../components/common/ProfileBalancePanel';
 
 const chartData = [
   { name: 'Mon', load: 1200000, unload: 300000 },
@@ -19,6 +20,11 @@ export const DashboardPage: React.FC = () => {
   const { data: summary, isLoading, refetch } = useQuery({
     queryKey: ['dashboardSummary'],
     queryFn: api.getDashboardSummary,
+  });
+
+  const { data: profiles } = useQuery({
+    queryKey: ['profiles'],
+    queryFn: api.getProfiles,
   });
 
   const { data: auditLogs } = useQuery({
@@ -149,6 +155,20 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Providus FIP Profile Balances */}
+      {profiles && profiles.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-xs font-extrabold tracking-wider uppercase text-muted-foreground">
+            Providus Profile Balances
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {profiles.map((p) => (
+              <ProfileBalancePanel key={p.id} profileId={p.id} title={p.name} />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Visualizations Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
