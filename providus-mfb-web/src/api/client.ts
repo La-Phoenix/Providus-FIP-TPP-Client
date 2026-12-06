@@ -13,6 +13,9 @@ import {
   AuditLog,
   FipRequest,
   DashboardSummary,
+  ProfileBalance,
+  CardRequestSummary,
+  CardRequestResponse,
 } from '../types';
 
 const envApiUrl = import.meta.env.VITE_API_BASE_URL;
@@ -93,11 +96,12 @@ export const api = {
     fetchJson<import('../types').CustomerDetail>(`${API_BASE}/customers/${customerId}/details`),
 
   // Cards
-  getCards: async (params?: { customerId?: string; maskedPan?: string; nameOnCard?: string }): Promise<Card[]> => {
+  getCards: async (params?: { customerId?: string; maskedPan?: string; nameOnCard?: string; requestNo?: string }): Promise<Card[]> => {
     const q = new URLSearchParams();
     if (params?.customerId?.trim()) q.append('CustomerId', params.customerId.trim());
     if (params?.maskedPan?.trim()) q.append('MaskedPan', params.maskedPan.trim());
     if (params?.nameOnCard?.trim()) q.append('NameOnCard', params.nameOnCard.trim());
+    if (params?.requestNo?.trim()) q.append('RequestNo', params.requestNo.trim());
     const queryString = q.toString();
     const url = queryString ? `${API_BASE}/cards?${queryString}` : `${API_BASE}/cards`;
     const result = await fetchJson<any>(url);
@@ -106,6 +110,7 @@ export const api = {
       id: c.localCardId || c.id || '',
       customerId: c.customerId || '',
       providusCardId: c.providusCardId || '',
+      requestNo: c.requestNo || undefined,
       maskedPan: c.maskedPan || '',
       nameOnCard: c.nameOnCard || '',
       expiryDate: c.expiryDate || '',
@@ -122,8 +127,14 @@ export const api = {
   getCardProfiles: () =>
     fetchJson<OptionItem[]>(`${API_BASE}/cards/options/card-profiles`),
 
+  getProfileBalances: (profileId: string) =>
+    fetchJson<ProfileBalance[]>(`${API_BASE}/cards/options/profiles/${encodeURIComponent(profileId)}/balances`),
+
+  getCardRequests: () =>
+    fetchJson<CardRequestSummary[]>(`${API_BASE}/cards/requests`),
+
   requestCard: (payload: CardRequestPayload) =>
-    fetchJson<{ providusCardId: string; status: string }>(`${API_BASE}/cards/request`, {
+    fetchJson<CardRequestResponse>(`${API_BASE}/cards/request`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

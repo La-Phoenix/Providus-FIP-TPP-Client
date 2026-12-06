@@ -65,8 +65,39 @@ export interface OnboardCustomerResponse {
   createdAt: string;
 }
 
+export interface ProfileBalance {
+  profileId: string;
+  accountNumber: string;
+  currency: string;
+  amountInKobo: number;
+  amountInNaira: number;
+}
+
+export interface CardRequestSummary {
+  cardRequestId: string;
+  requestNo: string;
+  profileId: string;
+  cardProfileId: string;
+  nameOnCard?: string;
+  instantQty?: number;
+  status: string;
+  linkedCardCount: number;
+  createdAt: string;
+}
+
+export interface CardRequestResponse {
+  cardRequestId: string;
+  requestNo: string;
+  requestId: string;
+  profileId: string;
+  cardProfileId: string;
+  status: string;
+  createdAt: string;
+}
+
 export interface Card {
   id: string;
+  requestNo?: string;
   customerId: string;
   providusCardId: string;
   maskedPan: string;
@@ -80,6 +111,7 @@ export interface Card {
 
 export interface CardDto {
   localCardId?: string;
+  requestNo?: string;
   customerId?: string;
   providusCardId: string;
   maskedPan: string;

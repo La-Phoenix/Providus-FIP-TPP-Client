@@ -2,10 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { PlusCircle, CheckCircle2, AlertCircle, Settings, CreditCard, ArrowRight, ArrowLeft, Layers, UserCheck, Package } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { CardRequestResponse } from '../types';
 
 export const IssueCardPage: React.FC = () => {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   // Request Mode: 'personalized' (sends nameOnCards) vs 'instant' (sends instantQty)
@@ -26,6 +26,7 @@ export const IssueCardPage: React.FC = () => {
   const [rawTextareaNames, setRawTextareaNames] = useState<string>('PREPAID CARDHOLDER');
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState<CardRequestResponse | null>(null);
 
   const { data: profiles, isLoading: isLoadingProfiles } = useQuery({
     queryKey: ['profiles'],
@@ -37,6 +38,20 @@ export const IssueCardPage: React.FC = () => {
     queryFn: api.getCardProfiles,
   });
 
+  const { data: profileBalances, isFetching: isLoadingBalances, error: balancesError } = useQuery({
+    queryKey: ['profileBalances', selectedProfileId],
+    queryFn: () => api.getProfileBalances(selectedProfileId),
+    enabled: Boolean(selectedProfileId),
+  });
+
+  const { data: recentRequests } = useQuery({
+    queryKey: ['cardRequests'],
+    queryFn: api.getCardRequests,
+  });
+
+  const formatNaira = (kobo: number) =>
+    new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(kobo / 100);
+
   useEffect(() => {
     if (requestType === 'personalized' && personalizedQty > 0) {
       if (nameMode === 'single') {
@@ -47,10 +62,12 @@ export const IssueCardPage: React.FC = () => {
 
   const requestCardMutation = useMutation({
     mutationFn: api.requestCard,
-    onSuccess: () => {
+    onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: ['cards'] });
+      queryClient.invalidateQueries({ queryKey: ['cardRequests'] });
       queryClient.invalidateQueries({ queryKey: ['dashboardSummary'] });
-      navigate('/cards');
+      setErrorMsg(null);
+      setSubmitted(response);
     },
     onError: (err: any) => {
       setErrorMsg(err.message || 'Prepaid card request failed');
@@ -173,8 +190,37 @@ export const IssueCardPage: React.FC = () => {
         </div>
       )}
 
+      {submitted && (
+        <div className="p-5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
+          <div className="flex items-center gap-2 text-emerald-500 font-bold text-sm">
+            <CheckCircle2 className="w-4 h-4" /> Card request submitted
+          </div>
+          <div className="text-xs text-foreground">
+            Request number: <span className="font-mono font-extrabold text-base text-emerald-400 select-all">{submitted.requestNo}</span>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Keep this number. Cards only appear in inventory once Providus approves the request; use it to find the cards for this batch.
+          </p>
+          <div className="flex gap-2">
+            <Link
+              to={`/cards?requestNo=${encodeURIComponent(submitted.requestNo)}`}
+              className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs"
+            >
+              View cards for this request
+            </Link>
+            <button
+              type="button"
+              onClick={() => { setSubmitted(null); setStep(1); }}
+              className="px-4 py-2 rounded-xl border border-border text-xs font-semibold"
+            >
+              New request
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Wizard Step 1: Request Mode & Profiles */}
-      {step === 1 && (
+      {!submitted && step === 1 && (
         <div className="neo-card p-6 space-y-6">
           <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
             <Settings className="w-4 h-4 text-primary" /> Step 1: Select Card Request Type & Profiles
@@ -248,6 +294,30 @@ export const IssueCardPage: React.FC = () => {
               </select>
             </div>
 
+            {selectedProfileId && (
+              <div className="p-3 rounded-xl bg-muted/40 border border-border space-y-1.5">
+                <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                  Profile Balance
+                </div>
+                {isLoadingBalances ? (
+                  <div className="text-[11px] text-muted-foreground">Loading balance from Providus FIP...</div>
+                ) : balancesError ? (
+                  <div className="text-[11px] text-rose-500">Unable to load profile balance: {(balancesError as Error).message}</div>
+                ) : profileBalances && profileBalances.length > 0 ? (
+                  profileBalances.map((b) => (
+                    <div key={`${b.accountNumber}-${b.currency}`} className="flex justify-between font-mono text-xs">
+                      <span className="text-muted-foreground">{b.accountNumber || 'Account'} ({b.currency})</span>
+                      <span className="font-bold text-emerald-400">
+                        {b.currency === 'NGN' ? formatNaira(b.amountInKobo) : `${b.amountInNaira.toFixed(2)} ${b.currency}`}
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-[11px] text-muted-foreground">No balance accounts configured on this profile.</div>
+                )}
+              </div>
+            )}
+
             <div>
               <label className="font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
                 Providus Card Profile ID *
@@ -312,7 +382,7 @@ export const IssueCardPage: React.FC = () => {
       )}
 
       {/* Wizard Step 2: Name on Card(s) - Personalized Only */}
-      {step === 2 && requestType === 'personalized' && (
+      {!submitted && step === 2 && requestType === 'personalized' && (
         <div className="neo-card p-6 space-y-5">
           <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
             <Layers className="w-4 h-4 text-primary" /> Step 2: Cardholder Branding (`nameOnCards` array)
@@ -401,7 +471,7 @@ export const IssueCardPage: React.FC = () => {
       )}
 
       {/* Wizard Step 3: Confirmation */}
-      {step === 3 && (
+      {!submitted && step === 3 && (
         <div className="neo-card p-6 space-y-6">
           <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
             <CreditCard className="w-4 h-4 text-emerald-500" /> Step 3: Confirm Providus Card Request
@@ -463,6 +533,42 @@ export const IssueCardPage: React.FC = () => {
               <CheckCircle2 className="w-4 h-4" />
               <span>{requestCardMutation.isPending ? 'Submitting to Providus FIP...' : 'Submit Card Request'}</span>
             </button>
+          </div>
+        </div>
+      )}
+      {/* Recent card requests */}
+      {recentRequests && recentRequests.length > 0 && (
+        <div className="neo-card p-6 space-y-3">
+          <h3 className="text-sm font-bold text-foreground">Recent Card Requests</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="text-muted-foreground font-semibold uppercase tracking-wider">
+                <tr>
+                  <th className="py-2 pr-4">Request No</th>
+                  <th className="py-2 pr-4">Type</th>
+                  <th className="py-2 pr-4">Status</th>
+                  <th className="py-2 pr-4">Cards</th>
+                  <th className="py-2 pr-4">Created</th>
+                  <th className="py-2"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentRequests.slice(0, 10).map((r) => (
+                  <tr key={r.cardRequestId} className="border-t border-border/50">
+                    <td className="py-2 pr-4 font-mono font-bold text-primary">{r.requestNo}</td>
+                    <td className="py-2 pr-4">{r.instantQty ? `Instant x${r.instantQty}` : 'Personalized'}</td>
+                    <td className="py-2 pr-4">{r.status}</td>
+                    <td className="py-2 pr-4 font-mono">{r.linkedCardCount}</td>
+                    <td className="py-2 pr-4 text-muted-foreground">{new Date(r.createdAt).toLocaleString()}</td>
+                    <td className="py-2 text-right">
+                      <Link to={`/cards?requestNo=${encodeURIComponent(r.requestNo)}`} className="text-primary font-semibold hover:underline">
+                        View cards
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

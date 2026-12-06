@@ -5,7 +5,7 @@ import { Card } from '../types';
 import { CardVisualizer } from '../components/common/CardVisualizer';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { CreditCard, Lock, Unlock, Key, Wallet, AlertCircle, X, Search, UserCheck, PlusCircle, Filter, RotateCcw, RefreshCw } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 export const CardsPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -21,12 +21,16 @@ export const CardsPage: React.FC = () => {
   const [filterPan, setFilterPan] = useState('');
   const [filterName, setFilterName] = useState('');
   const [filterCustomerId, setFilterCustomerId] = useState('');
+  const [searchParams] = useSearchParams();
+  const initialRequestNo = searchParams.get('requestNo')?.trim() || '';
+  const [filterRequestNo, setFilterRequestNo] = useState(initialRequestNo);
   const [useCustomerSelect, setUseCustomerSelect] = useState(true);
   const [appliedFilters, setAppliedFilters] = useState<{
     customerId?: string;
     maskedPan?: string;
     nameOnCard?: string;
-  }>({});
+    requestNo?: string;
+  }>(initialRequestNo ? { requestNo: initialRequestNo } : {});
 
   const { data: cards, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['cards', appliedFilters],
@@ -114,10 +118,11 @@ export const CardsPage: React.FC = () => {
 
   const handleApplyFilters = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const filters: { customerId?: string; maskedPan?: string; nameOnCard?: string } = {};
+    const filters: { customerId?: string; maskedPan?: string; nameOnCard?: string; requestNo?: string } = {};
     if (filterPan.trim()) filters.maskedPan = filterPan.trim();
     if (filterName.trim()) filters.nameOnCard = filterName.trim();
     if (filterCustomerId.trim()) filters.customerId = filterCustomerId.trim();
+    if (filterRequestNo.trim()) filters.requestNo = filterRequestNo.trim();
     setAppliedFilters(filters);
   };
 
@@ -125,11 +130,12 @@ export const CardsPage: React.FC = () => {
     setFilterPan('');
     setFilterName('');
     setFilterCustomerId('');
+    setFilterRequestNo('');
     setAppliedFilters({});
   };
 
   const hasActiveFilters = Boolean(
-    appliedFilters.maskedPan || appliedFilters.nameOnCard || appliedFilters.customerId
+    appliedFilters.maskedPan || appliedFilters.nameOnCard || appliedFilters.customerId || appliedFilters.requestNo
   );
 
   const formatNaira = (kobo: number) => {
@@ -221,7 +227,22 @@ export const CardsPage: React.FC = () => {
         </div>
 
         <form onSubmit={handleApplyFilters} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Request No Filter */}
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                <PlusCircle className="w-3.5 h-3.5 text-muted-foreground" />
+                <span>Request No</span>
+              </label>
+              <input
+                type="text"
+                value={filterRequestNo}
+                onChange={(e) => setFilterRequestNo(e.target.value)}
+                placeholder="e.g. REQ-000001"
+                className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-muted-foreground font-mono"
+              />
+            </div>
+
             {/* Masked PAN Filter */}
             <div className="space-y-1.5">
               <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
@@ -322,6 +343,23 @@ export const CardsPage: React.FC = () => {
             {hasActiveFilters && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-[11px] text-muted-foreground font-medium">Applied:</span>
+                {appliedFilters.requestNo && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-mono text-[11px] border border-primary/20">
+                    Request: {appliedFilters.requestNo}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = { ...appliedFilters };
+                        delete next.requestNo;
+                        setFilterRequestNo('');
+                        setAppliedFilters(next);
+                      }}
+                      className="hover:text-foreground"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
                 {appliedFilters.maskedPan && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-mono text-[11px] border border-primary/20">
                     PAN: {appliedFilters.maskedPan}
@@ -401,10 +439,11 @@ export const CardsPage: React.FC = () => {
         </div>
 
         <div className="overflow-auto max-h-[500px] w-full">
-          <table className="w-full text-left text-xs min-w-[750px]">
+          <table className="w-full text-left text-xs min-w-[850px]">
             <thead className="bg-muted/90 backdrop-blur-sm border-b border-border text-muted-foreground font-semibold uppercase tracking-wider whitespace-nowrap sticky top-0 z-10">
               <tr>
                 <th className="py-3.5 px-4">Providus Card ID</th>
+                <th className="py-3.5 px-4">Request No</th>
                 <th className="py-3.5 px-4">Name on Card</th>
                 <th className="py-3.5 px-4">Masked PAN</th>
                 <th className="py-3.5 px-4">Expiry</th>
@@ -416,16 +455,21 @@ export const CardsPage: React.FC = () => {
             <tbody className="divide-y divide-border whitespace-nowrap">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                  <td colSpan={8} className="py-8 text-center text-muted-foreground">
                     Loading cards...
                   </td>
                 </tr>
               ) : cards?.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                  <td colSpan={8} className="py-8 text-center text-muted-foreground">
                     {hasActiveFilters ? (
                       <div className="space-y-2">
                         <p>No cards found matching the specified Providus FIP filter criteria.</p>
+                        {appliedFilters.requestNo && (
+                          <p className="text-[11px]">
+                            Cards for a request only appear once Providus has approved it and the cards are in inventory. Try again later.
+                          </p>
+                        )}
                         <button
                           type="button"
                           onClick={handleResetFilters}
@@ -443,6 +487,7 @@ export const CardsPage: React.FC = () => {
                 cards?.map((card) => (
                   <tr key={card.id} className="hover:bg-muted/40 transition-colors">
                     <td className="py-3 px-4 font-mono font-bold text-primary">{card.providusCardId}</td>
+                    <td className="py-3 px-4 font-mono text-muted-foreground">{card.requestNo || '—'}</td>
                     <td className="py-3 px-4 font-semibold text-foreground">{card.nameOnCard}</td>
                     <td className="py-3 px-4 font-mono text-foreground">{card.maskedPan}</td>
                     <td className="py-3 px-4 font-mono text-muted-foreground">{card.expiryDate}</td>
